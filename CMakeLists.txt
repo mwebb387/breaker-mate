@@ -89,6 +89,8 @@ target_compile_definitions(BreakerMate PRIVATE
         BREAKERMATE_DHCP_FIRST_LEASE=${BREAKERMATE_DHCP_FIRST_LEASE}
         BREAKERMATE_DHCP_LEASE_COUNT=${BREAKERMATE_DHCP_LEASE_COUNT}
         PICO_STACK_SIZE=0x1000
+        # Give a serial terminal up to 3 s to attach so early boot logs are seen.
+        PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=3000
 )
 
 if (BREAKERMATE_FORCE_AP_FAILURE)

@@ -1,6 +1,8 @@
 #ifndef BREAKERMATE_NET_AP_H
 #define BREAKERMATE_NET_AP_H
 
+#include <stdbool.h>
+
 /*
  * CYW43 access-point lifecycle.
  *
@@ -18,6 +20,12 @@ typedef enum {
 } ap_status_t;
 
 ap_status_t ap_start(void);
+
+/*
+ * True once cyw43_arch_init() has succeeded. cyw43_arch_poll() must not be
+ * called before this: the arch async context does not exist until then.
+ */
+bool ap_radio_ready(void);
 void ap_stop(void);
 
 #endif

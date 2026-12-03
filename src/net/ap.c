@@ -89,6 +89,10 @@ ap_status_t ap_start(void) {
     return AP_STATUS_OK;
 }
 
+bool ap_radio_ready(void) {
+    return s_wifi_initialized;
+}
+
 void ap_stop(void) {
     if (!s_ap_enabled) {
         return;

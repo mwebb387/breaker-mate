@@ -46,7 +46,11 @@ int main(void) {
     absolute_time_t next_status_log = make_timeout_time_ms(STATUS_LOG_INTERVAL_MS);
 
     for (;;) {
-        cyw43_arch_poll();
+        // The CYW43 async context only exists after cyw43_arch_init() (run by
+        // ap_start). Polling before that dereferences a NULL context.
+        if (ap_radio_ready()) {
+            cyw43_arch_poll();
+        }
         status_indicator_tick();
 
         if (!http_running && time_reached(next_attempt)) {
