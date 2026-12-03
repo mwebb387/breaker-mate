@@ -69,6 +69,22 @@ cp build/BreakerMate.uf2 /Volumes/RP2350/
 3. The board reboots automatically. The onboard LED turns solid when the access
    point is up.
 
+## Watch the Serial Log
+
+The firmware enables USB CDC stdio and logs startup, AP state, DHCP range, HTTP
+clients and requests, timeouts, and a 30-second status line. Open the port after
+flashing:
+
+```bash
+# macOS: the port appears as /dev/tty.usbmodem*
+screen /dev/tty.usbmodem1101 115200
+# Linux: /dev/ttyACM0; exit screen with Ctrl-A then K
+```
+
+Healthy startup ends with `ready: join Wi-Fi 'BreakerMate' ...` followed by
+`HTTP server listening on port 80`. If the radio or AP fails, the log names the
+failing step; the firmware retries every 2 seconds.
+
 ## On-Target Validation
 
 Run these checks in order. Each row maps to a requirement or success criterion

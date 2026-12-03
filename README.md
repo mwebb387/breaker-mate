@@ -15,7 +15,8 @@ This is a demonstration device, not a secure access point.
   with `Allow: GET, HEAD` for unsupported methods.
 - Closes every connection after one request and limits clients to four
   simultaneous connections.
-- Uses the onboard LED to show whether the access point started.
+- Uses the onboard LED to show whether the access point started, and a USB
+  serial console for detailed startup and request logs.
 
 ## Security warning
 
@@ -87,6 +88,52 @@ ctest --test-dir build-host --output-on-failure
 ```
 
 The tests use only a C11 compiler and CMake.
+
+## Serial log
+
+The firmware exposes a USB CDC serial console. It logs the radio startup, AP
+state, DHCP range, every HTTP client and request, timeouts, and a status line
+every 30 seconds. This is the fastest way to see why the network or page is not
+working.
+
+Open the port after plugging the board in. The device name varies by OS:
+
+| OS | Port |
+|----|------|
+| macOS | `/dev/tty.usbmodem*` |
+| Linux | `/dev/ttyACM*` |
+| Windows | a `COM` port in Device Manager |
+
+```sh
+# macOS (replace with the port that appears)
+screen /dev/tty.usbmodem1101 115200
+
+# Linux
+screen /dev/ttyACM0 115200
+
+# Exit screen with Ctrl-A then K
+```
+
+`picocom`, `minicom`, and the Arduino/VS Code serial monitors also work. The
+baud rate is ignored by USB CDC but is conventionally set to 115200.
+
+Boot output looks like this when everything works:
+
+```text
+[info] BreakerMate starting
+[info] initialising CYW43 radio
+[info] CYW43 radio ready
+[info] status LED ready
+[info] access-point start: ok
+[info] enabling open access point 'BreakerMate'
+[info] DHCP server handing out 8 lease(s) from .2
+[info] access point 'BreakerMate' is up at 192.168.4.1
+[info] HTTP server listening on port 80
+[info] ready: join Wi-Fi 'BreakerMate' and open the device address
+```
+
+If the radio or access point cannot start, the log says which step failed and
+the retry is attempted every 2 seconds.
 
 ## Verify a running board
 

@@ -24,4 +24,7 @@ void http_server_stop(void);
 /* Close connections that exceeded the header deadline. Call each main loop. */
 void http_server_tick(void);
 
+/* Number of connection slots currently in use (0 to 4). */
+unsigned http_server_active_connections(void);
+
 #endif

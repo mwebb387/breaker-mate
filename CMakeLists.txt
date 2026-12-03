@@ -54,6 +54,7 @@ add_executable(BreakerMate
         src/config/network_config.c
         src/http/http_request.c
         src/http/http_response.c
+        src/log/log.c
         src/net/ap.c
         src/net/http_server.c
         src/status/status_indicator.c
@@ -64,6 +65,7 @@ set(BREAKERMATE_PROJECT_SOURCES
         src/config/network_config.c
         src/http/http_request.c
         src/http/http_response.c
+        src/log/log.c
         src/net/ap.c
         src/net/http_server.c
         src/status/status_indicator.c
@@ -75,9 +77,10 @@ set_source_files_properties(${BREAKERMATE_PROJECT_SOURCES} PROPERTIES
 pico_set_program_name(BreakerMate "BreakerMate")
 pico_set_program_version(BreakerMate "0.1")
 
-# Modify the below lines to enable/disable output over UART/USB
+# USB CDC is the diagnostic console. UART is left off because the Pico 2 W
+# debug connector is not part of the supported setup.
 pico_enable_stdio_uart(BreakerMate 0)
-pico_enable_stdio_usb(BreakerMate 0)
+pico_enable_stdio_usb(BreakerMate 1)
 
 # Project-only warning gates, applied to the sources listed above.
 target_compile_definitions(BreakerMate PRIVATE

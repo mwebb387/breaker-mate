@@ -142,10 +142,13 @@ Measured on 2026-12-03 with a Release build (`arm-none-eabi-size`):
 
 | Region | Bytes | Budget |
 |--------|-------|--------|
-| `text` (flash) | 320,732 | <= 1.5 MB |
+| `text` (flash) | 336,072 | <= 1.5 MB |
 | `data` (initialized RAM) | 0 | <= 64 KB |
-| `bss` (zeroed RAM) | 25,152 | <= 64 KB |
-| `BreakerMate.bin` | 314,592 | <= 1.5 MB |
+| `bss` (zeroed RAM) | 27,024 | <= 64 KB |
+| `BreakerMate.bin` | 329,932 | <= 1.5 MB |
+
+The increase from the pre-logging build (320,732 B text / 25,152 B bss) is the
+USB CDC stdio stack and the logging module.
 
 The linker accepted the 4 KB `PICO_STACK_SIZE`; an 8 KB value overflows the
 4 KB `SCRATCH_Y` region on RP2350.

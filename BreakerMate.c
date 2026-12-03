@@ -4,6 +4,8 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 
+#include "config/network_config.h"
+#include "log/log.h"
 #include "net/ap.h"
 #include "net/http_server.h"
 #include "status/status_indicator.h"
@@ -18,12 +20,30 @@
 
 #define RETRY_DELAY_MS 2000u
 #define MAIN_LOOP_DELAY_MS 1u
+#define STATUS_LOG_INTERVAL_MS 30000u
+
+static const char *ap_status_name(ap_status_t status) {
+    switch (status) {
+    case AP_STATUS_OK:
+        return "ok";
+    case AP_STATUS_WIFI_INIT_FAILED:
+        return "radio init failed";
+    case AP_STATUS_CONFIG_INVALID:
+        return "invalid configuration";
+    case AP_STATUS_FORCED_FAILURE:
+        return "forced failure";
+    default:
+        return "unknown";
+    }
+}
 
 int main(void) {
-    stdio_init_all();
+    log_init();
+    log_info("BreakerMate starting");
 
     bool http_running = false;
     absolute_time_t next_attempt = get_absolute_time();
+    absolute_time_t next_status_log = make_timeout_time_ms(STATUS_LOG_INTERVAL_MS);
 
     for (;;) {
         cyw43_arch_poll();
@@ -31,14 +51,19 @@ int main(void) {
 
         if (!http_running && time_reached(next_attempt)) {
             ap_status_t ap_status = ap_start();
+            log_info("access-point start: %s", ap_status_name(ap_status));
+
             if (ap_status == AP_STATUS_OK) {
                 if (http_server_start()) {
                     http_running = true;
                     status_indicator_set(STATUS_INDICATOR_READY);
+                    log_info("ready: join Wi-Fi '%s' and open the device address",
+                             NETWORK_CONFIG_SSID);
                 } else {
                     // The radio is up but the page cannot be served. Keep
                     // blinking so the failure is visible while retrying.
                     status_indicator_set(STATUS_INDICATOR_FATAL);
+                    log_error("HTTP server did not start; retrying");
                 }
             } else {
                 status_indicator_set(STATUS_INDICATOR_FAILURE);
@@ -51,6 +76,12 @@ int main(void) {
 
         if (http_running) {
             http_server_tick();
+        }
+
+        if (time_reached(next_status_log)) {
+            log_info("status: http=%s clients=%u", http_running ? "up" : "down",
+                     http_server_active_connections());
+            next_status_log = make_timeout_time_ms(STATUS_LOG_INTERVAL_MS);
         }
 
         sleep_ms(MAIN_LOOP_DELAY_MS);

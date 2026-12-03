@@ -13,6 +13,7 @@
 #include "config/network_config.h"
 #include "http/http_request.h"
 #include "http/http_response.h"
+#include "log/log.h"
 
 #define HTTP_SERVER_MAX_CONNECTIONS 4
 #define HTTP_SERVER_REQUEST_CAPACITY 512
@@ -42,6 +43,17 @@ static char s_response_buffer[HTTP_SERVER_RESPONSE_CAPACITY];
 static err_t server_accept(void *arg, struct tcp_pcb *new_pcb, err_t err);
 static err_t connection_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err);
 static void connection_error(void *arg, err_t err);
+
+static const char *method_name(http_method_t method) {
+    switch (method) {
+    case HTTP_METHOD_GET:
+        return "GET";
+    case HTTP_METHOD_HEAD:
+        return "HEAD";
+    default:
+        return "OTHER";
+    }
+}
 
 static http_connection_t *connection_allocate(void) {
     for (size_t i = 0u; i < HTTP_SERVER_MAX_CONNECTIONS; ++i) {
@@ -128,9 +140,12 @@ static err_t server_accept(void *arg, struct tcp_pcb *new_pcb, err_t err) {
 
     http_connection_t *conn = connection_allocate();
     if (conn == NULL) {
+        log_warn("no free HTTP connection slot; rejecting %s", ipaddr_ntoa(&new_pcb->remote_ip));
         tcp_abort(new_pcb);
         return ERR_ABRT;
     }
+
+    log_info("HTTP client connected: %s", ipaddr_ntoa(&new_pcb->remote_ip));
 
     conn->state = CONNECTION_READING;
     conn->pcb = new_pcb;
@@ -189,13 +204,16 @@ static err_t connection_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err
     case HTTP_PARSE_INCOMPLETE:
         return ERR_OK;
     case HTTP_PARSE_TOO_LARGE:
+        log_warn("request headers exceeded the buffer; responding 431");
         http_response_for_status(HTTP_STATUS_HEADERS_TOO_LARGE, &response);
         break;
     case HTTP_PARSE_BAD_REQUEST:
+        log_warn("malformed request; responding 400");
         http_response_for_status(HTTP_STATUS_BAD_REQUEST, &response);
         break;
     case HTTP_PARSE_OK:
         http_response_for_request(&request, &response);
+        log_info("%s %s -> %d", method_name(request.method), request.path, (int)response.status);
         break;
     default:
         http_response_for_status(HTTP_STATUS_BAD_REQUEST, &response);
@@ -207,11 +225,12 @@ static err_t connection_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err
 }
 
 static void connection_error(void *arg, err_t err) {
-    (void)err;
     http_connection_t *conn = arg;
     if (conn == NULL) {
         return;
     }
+
+    log_warn("HTTP connection error (%d); releasing slot", (int)err);
 
     // lwIP invokes this callback while the pcb is being torn down. Do not touch
     // the pcb here; only make the slot reusable.
@@ -225,22 +244,26 @@ bool http_server_start(void) {
 
     struct tcp_pcb *pcb = tcp_new();
     if (pcb == NULL) {
+        log_error("HTTP server: no TCP PCB available");
         return false;
     }
 
     if (tcp_bind(pcb, IP_ANY_TYPE, NetworkConfig.http_port) != ERR_OK) {
+        log_error("HTTP server: cannot bind port %u", (unsigned)NetworkConfig.http_port);
         tcp_close(pcb);
         return false;
     }
 
     struct tcp_pcb *listener = tcp_listen_with_backlog(pcb, HTTP_SERVER_LISTEN_BACKLOG);
     if (listener == NULL) {
+        log_error("HTTP server: listen failed");
         tcp_close(pcb);
         return false;
     }
 
     tcp_accept(listener, server_accept);
     s_listener = listener;
+    log_info("HTTP server listening on port %u", (unsigned)NetworkConfig.http_port);
     return true;
 }
 
@@ -255,6 +278,7 @@ void http_server_stop(void) {
         tcp_close(s_listener);
         s_listener = NULL;
     }
+    log_info("HTTP server stopped");
 }
 
 void http_server_tick(void) {
@@ -264,8 +288,19 @@ void http_server_tick(void) {
             continue;
         }
 
+        log_warn("request deadline expired; closing connection");
         http_response_t response;
         http_response_for_status(HTTP_STATUS_HEADERS_TOO_LARGE, &response);
         (void)connection_respond(conn, &response, true);
     }
+}
+
+unsigned http_server_active_connections(void) {
+    unsigned active = 0u;
+    for (size_t i = 0u; i < HTTP_SERVER_MAX_CONNECTIONS; ++i) {
+        if (s_connections[i].state != CONNECTION_FREE) {
+            ++active;
+        }
+    }
+    return active;
 }
