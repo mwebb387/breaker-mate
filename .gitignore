@@ -1,2 +1,5 @@
 build
+build-host
+build-force
+.DS_Store
 !.vscode/*

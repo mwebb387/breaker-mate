@@ -25,6 +25,18 @@ endif()
 # ====================================================================================
 set(PICO_BOARD pico2_w CACHE STRING "Board type")
 
+# ---------------------------------------------------------------------------
+# BreakerMate configuration. These are the documented build-time knobs; the
+# defaults are the values required by the feature specification. They are not
+# secrets and are compiled into the firmware.
+# ---------------------------------------------------------------------------
+set(BREAKERMATE_SSID "BreakerMate" CACHE STRING "Wi-Fi network name (open network)")
+set(BREAKERMATE_AP_ADDRESS "192.168.4.1" CACHE STRING "Access point IPv4 address")
+set(BREAKERMATE_HTTP_PORT "80" CACHE STRING "HTTP listening port")
+set(BREAKERMATE_DHCP_FIRST_LEASE "2" CACHE STRING "Last octet of the first DHCP lease")
+set(BREAKERMATE_DHCP_LEASE_COUNT "8" CACHE STRING "Number of DHCP leases")
+option(BREAKERMATE_FORCE_AP_FAILURE "Force access-point startup failure for LED testing" OFF)
+
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
 
@@ -33,30 +45,73 @@ project(BreakerMate C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-# Add executable. Default name is the project name, version 0.1
+# lwIP and the CYW43 driver are compiled as part of this executable by the Pico
+# SDK, so the project's strict warning flags are applied per source file below
+# rather than to the whole target. That keeps third-party code out of the gate.
+add_executable(BreakerMate
+        BreakerMate.c
+        lib/dhcpserver/dhcpserver.c
+        src/config/network_config.c
+        src/http/http_request.c
+        src/http/http_response.c
+        src/log/log.c
+        src/net/ap.c
+        src/net/http_server.c
+        src/status/status_indicator.c
+)
 
-add_executable(BreakerMate BreakerMate.c )
+set(BREAKERMATE_PROJECT_SOURCES
+        BreakerMate.c
+        src/config/network_config.c
+        src/http/http_request.c
+        src/http/http_response.c
+        src/log/log.c
+        src/net/ap.c
+        src/net/http_server.c
+        src/status/status_indicator.c
+)
+set_source_files_properties(${BREAKERMATE_PROJECT_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wshadow;-Wconversion"
+)
 
 pico_set_program_name(BreakerMate "BreakerMate")
 pico_set_program_version(BreakerMate "0.1")
 
-# Modify the below lines to enable/disable output over UART/USB
+# USB CDC is the diagnostic console. UART is left off because the Pico 2 W
+# debug connector is not part of the supported setup.
 pico_enable_stdio_uart(BreakerMate 0)
-pico_enable_stdio_usb(BreakerMate 0)
+pico_enable_stdio_usb(BreakerMate 1)
 
-# Add the standard library to the build
-target_link_libraries(BreakerMate
-        pico_stdlib)
-
-# Add the standard include files to the build
-target_include_directories(BreakerMate PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}
+# Project-only warning gates, applied to the sources listed above.
+target_compile_definitions(BreakerMate PRIVATE
+        BREAKERMATE_SSID="${BREAKERMATE_SSID}"
+        BREAKERMATE_HTTP_PORT=${BREAKERMATE_HTTP_PORT}
+        BREAKERMATE_DHCP_FIRST_LEASE=${BREAKERMATE_DHCP_FIRST_LEASE}
+        BREAKERMATE_DHCP_LEASE_COUNT=${BREAKERMATE_DHCP_LEASE_COUNT}
+        PICO_STACK_SIZE=0x1000
+        # Give a serial terminal up to 3 s to attach so early boot logs are seen.
+        PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=3000
 )
 
-# Add any user requested libraries
-target_link_libraries(BreakerMate 
-        
-        )
+if (BREAKERMATE_FORCE_AP_FAILURE)
+    target_compile_definitions(BreakerMate PRIVATE BREAKERMATE_FORCE_AP_FAILURE=1)
+endif()
+
+# Set the access-point address from the documented cache variable.
+pico_configure_ip4_address(BreakerMate PRIVATE
+        CYW43_DEFAULT_IP_AP_ADDRESS "${BREAKERMATE_AP_ADDRESS}"
+)
+
+target_include_directories(BreakerMate PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/src
+        ${CMAKE_CURRENT_LIST_DIR}/lib/dhcpserver
+)
+
+target_link_libraries(BreakerMate
+        pico_stdlib
+        pico_cyw43_arch_lwip_poll
+        pico_status_led
+)
 
 pico_add_extra_outputs(BreakerMate)
-
