@@ -68,12 +68,15 @@ upstream `pico-examples` access-point example.
 
 ## 6. Connection and buffer limits
 
-- **Decision**: Four connection slots, each with a static 512-byte receive
+- **Decision**: Four connection slots, each with a static 2048-byte receive
   buffer and a 5-second header deadline; one static 512-byte response buffer
-  reused after the request is parsed; requests without `\r\n\r\n` within 512
+  reused after the request is parsed; requests without `\r\n\r\n` within 2048
   bytes are rejected with `431` and the connection is closed.
-- **Rationale**: Four concurrent clients are required; 512 bytes holds any
-  browser request line and the common headers. A shared response buffer is safe
+- **Rationale**: Four concurrent clients are required. 512 bytes proved too small:
+  mobile browsers (client hints, long User-Agent, Accept headers) routinely
+  exceed it, so 2048 bytes is used. Idle connections that send nothing before
+  the deadline (browser preconnects) are closed silently, because answering
+  them with `431` hands the stale error to the browser's next request. A shared response buffer is safe
   because poll-mode callbacks are serialized and `tcp_write` copies the data.
   The deadline prevents idle or stalled clients from holding every slot.
 - **Alternatives**: Dynamic per-connection buffers (rejected: post-init heap);

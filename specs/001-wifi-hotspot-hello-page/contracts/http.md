@@ -14,7 +14,7 @@ contract is the acceptance boundary for the on-target checks in
 | Protocol | HTTP/1.0 and HTTP/1.1 over plain TCP |
 | Concurrent connections | 4 |
 | Requests per connection | 1 (`Connection: close`) |
-| Maximum request headers | 512 bytes including the blank line |
+| Maximum request headers | 2048 bytes including the blank line |
 | Supported methods | `GET`, `HEAD` |
 
 ## Request Rules
@@ -22,12 +22,14 @@ contract is the acceptance boundary for the on-target checks in
 - The request line MUST have the form `METHOD SP request-target SP HTTP-version`.
 - Only the request line and the header terminator are interpreted. Header values
   (including `Host`) are ignored, but the terminator `CRLF CRLF` MUST arrive
-  within the 512-byte limit.
+  within the 2048-byte limit.
 - The query string is removed from the request target before matching; `/?x=1`
   is treated as `/`.
 - Request bodies are not read. Body-bearing methods are rejected with `405`.
-- A client that sends fewer than 512 bytes without a terminator is closed with
+- A client that sends a partial request (fewer than 2048 bytes, no terminator) is closed with
   `431` after a short read timeout (the connection is not held open forever).
+- A connection that sends no bytes before the read timeout (for example a
+  browser preconnect socket) is closed without a response.
 
 ## Responses
 
@@ -56,7 +58,7 @@ body.
 | `HEAD` | Any other target | `404 Not Found` | None |
 | Any | Any | `405 Method Not Allowed` with `Allow: GET, HEAD` | Short plain-text message |
 | Malformed request line | Any | `400 Bad Request` | Short plain-text message |
-| Missing terminator within 512 bytes | Any | `431 Request Header Fields Too Large` | Short plain-text message |
+| Missing terminator within 2048 bytes | Any | `431 Request Header Fields Too Large` | Short plain-text message |
 
 ### `200 OK` Example
 

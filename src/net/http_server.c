@@ -16,7 +16,7 @@
 #include "log/log.h"
 
 #define HTTP_SERVER_MAX_CONNECTIONS 4
-#define HTTP_SERVER_REQUEST_CAPACITY 512
+#define HTTP_SERVER_REQUEST_CAPACITY 2048
 #define HTTP_SERVER_RESPONSE_CAPACITY 512
 #define HTTP_SERVER_HEADER_TIMEOUT_MS 5000
 #define HTTP_SERVER_LISTEN_BACKLOG 4
@@ -285,6 +285,15 @@ void http_server_tick(void) {
     for (size_t i = 0u; i < HTTP_SERVER_MAX_CONNECTIONS; ++i) {
         http_connection_t *conn = &s_connections[i];
         if (conn->state != CONNECTION_READING || !time_reached(conn->deadline)) {
+            continue;
+        }
+
+        if (conn->used == 0u) {
+            // Browsers open speculative (preconnect) sockets and may send a
+            // request on them later. Answering an idle socket would hand that
+            // later request a stale error, so close it without a response.
+            log_info("idle connection timed out; closing without response");
+            (void)connection_finish(conn);
             continue;
         }
 

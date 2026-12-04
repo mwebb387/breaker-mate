@@ -38,7 +38,7 @@ build.
 failure; cold-start discoverability within 30 s.
 
 **Constraints**: No heap allocation by application code after initialization;
-HTTP request buffer 512 bytes; response buffer 512 bytes; HTTP request headers
+HTTP request buffer 2048 bytes; response buffer 512 bytes; HTTP request headers
 larger than the buffer are rejected with `431`; static page under 256 bytes;
 per-core stack set to 4 KB (the full `SCRATCH_Y` region on RP2350); firmware
 image and static RAM to be measured and recorded during implementation (budget:

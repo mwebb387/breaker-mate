@@ -44,7 +44,7 @@ Validation rules:
 - The method token is at most 8 bytes; longer tokens are `OTHER`.
 - The path token is copied up to 63 bytes; overflow is a parse error (`400`) so
   that a long path cannot silently alias `/`.
-- A request that exceeds the 512-byte receive buffer before the terminator is
+- A request that exceeds the 2048-byte receive buffer before the terminator is
   rejected with `431`.
 - A request with no valid request line is rejected with `400`.
 
@@ -70,8 +70,8 @@ Derived values: `Content-Type` is always `text/html; charset=utf-8` for `200` an
 |-------|------|-------|
 | `state` | enum: `FREE`, `READING`, `CLOSING` | `FREE` slots may be assigned to a new client |
 | `pcb` | `struct tcp_pcb *` | NULL when `FREE`; owned by the slot |
-| `buffer` | `char[512]` | Static; reused; never handed to another slot |
-| `used` | size_t | 0 <= used <= 512 |
+| `buffer` | `char[2048]` | Static; reused; never handed to another slot |
+| `used` | size_t | 0 <= used <= 2048 |
 | `deadline` | monotonic timestamp | Set on accept; a slot still `READING` after 5 s is closed |
 | `remote_ip` | IPv4 address | For diagnostic logging only |
 

@@ -163,7 +163,7 @@ itself cannot be shown on the LED.
 - Main-thread stack: 4 KB, placed in `SCRATCH_Y` by the Pico SDK.
 - lwIP static pools: 4 KB heap (`MEM_SIZE`), five TCP PCBs, eight packet
   buffers. No application heap allocation after initialization.
-- HTTP state: four 512-byte connection buffers plus one 512-byte response
+- HTTP state: four 2048-byte connection buffers plus one 512-byte response
   buffer.
 - Firmware flash target: well under 1.5 MB; static RAM target: under 64 KB.
 
